@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>心色年輪</title>
+<meta name="theme-color" content="#121829">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="心色年輪">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 睡前的私人小儀式——安靜、溫柔、不催促。
+   IDEA: 一棵樹的年輪：每晚一點顏色，一個月一圈，一年長成一圈圈的點畫。
+   PICTURE: 夜色底上的同心點環，中間寫著年份，像從上方俯視的樹幹切面。
+   COLOUR+TYPE: 深夜藍底、月光米白字、月黃點綴；心情八色是唯一鮮色。霞鶩文楷寫標題，思源黑體寫內文。
+   LAYOUT: 首屏左為年輪、右為今晚的記錄卡；下面是統計、回望、Claude 月信、資料備份。窄屏依次堆疊。 */
+:root{color-scheme:dark;--bg:#121829;--bg2:#1a2238;--line:#2b3654;--ink:#f1ece1;--mute:#a7adc2;--moon:#f5d58a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,h3{font-family:"LXGW WenKai TC","Noto Sans TC",serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--moon);outline-offset:2px}
+.btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--bg2)}.btn.main{background:var(--moon);color:#1b1a14;border-color:var(--moon);font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:20px}
+.top h1{font-size:clamp(32px,5vw,48px)}.top p{margin:6px 0 0;color:var(--mute)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative}
+.fig{position:relative;aspect-ratio:1;width:100%;max-width:640px;margin:0 auto}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.fig.grid{aspect-ratio:12/13.4}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;background:none}.seg button[aria-pressed=true]{background:var(--line);color:var(--moon)}
+.yr{display:inline-flex;align-items:center;gap:4px}.yr button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none}
+.yr b{min-width:56px;text-align:center;font-family:"LXGW WenKai TC",serif;font-size:20px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:12px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.demo{display:none;text-align:center;margin-top:8px;font-size:13px;color:var(--moon)}
+</style>
+<header class="band" style="padding-bottom:0"><div class="wrap top">
+  <div><h1>心色年輪</h1><p id="greet">今晚過得怎樣？留一點顏色給今天。</p></div>
+  <p class="small" id="saveState">正在連接你的私人記錄⋯</p>
+</div></header>
+
+<section class="band" style="padding-top:12px"><div class="wrap hero">
+  <div class="stage">
+    <div class="fig" id="fig"><canvas id="cv" aria-label="一年心情點畫，點選任何一點查看那天"></canvas></div>
+    <p class="demo" id="demoNote">示範資料：這是一年記錄後大概的樣子，不會存檔。</p>
+    <div class="bar">
+      <div class="yr"><button id="yPrev" aria-label="上一年">‹</button><b id="yLab"></b><button id="yNext" aria-label="下一年">›</button></div>
+      <div class="seg" role="group" aria-label="檢視方式"><button id="vRing" aria-pressed="true">年輪</button><button id="vGrid" aria-pressed="false">格子</button></div>
+      <button class="btn" id="demoBtn">看示範</button>
+      <button class="btn" id="pngBtn" hidden>存成圖片</button>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+<style>
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,2.4vw,28px)}
+.card h2{font-size:28px}.card .row{margin-top:18px}.lab{display:block;font-size:14px;color:var(--mute);margin-bottom:8px}
+.moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.moods button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:8px 4px;border-radius:14px;border:1px solid transparent;background:none;font-size:14px}
+.moods button span{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 3px transparent;transition:transform .2s}
+.moods button[aria-checked=true]{border-color:var(--line);background:rgba(255,255,255,.04)}.moods button[aria-checked=true] span{transform:scale(1.18);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 3px var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--line);background:none;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea,input[type=date],select{width:100%;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:96px;resize:vertical;font-family:"LXGW WenKai TC","Noto Sans TC",serif;font-size:17px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:20px}
+.ok{display:none;align-items:center;gap:8px;color:var(--moon);font-size:14px}.ok i{width:14px;height:14px;border-radius:50%;animation:drop .7s ease-out}
+@keyframes drop{0%{transform:translateY(-24px) scale(.4);opacity:0}60%{transform:translateY(2px) scale(1.15);opacity:1}100%{transform:none}}
+</style>
+  <form class="card" id="form" autocomplete="off">
+    <h2 id="fTitle">今晚的顏色</h2>
+    <div class="row"><span class="lab">今天整體是甚麼心情？</span><div class="moods" id="moods" role="radiogroup" aria-label="心情"></div></div>
+    <div class="row"><span class="lab">有多強烈？（點會畫得越大）</span>
+      <div class="seg" role="group" id="ints"><button type="button" data-i="1">一點點</button><button type="button" data-i="2" aria-pressed="true">普通</button><button type="button" data-i="3">很強烈</button></div></div>
+    <div class="row"><label class="lab" for="note">寫幾句（可留空）</label><textarea id="note" maxlength="500" placeholder="今天記得的一件小事⋯"></textarea><div class="small" id="cnt" style="text-align:right">0／500</div></div>
+    <div class="row"><span class="lab">今天和甚麼有關？</span><div class="chips" id="tags"></div></div>
+    <div class="row"><label class="lab" for="date">日期（凌晨四點前算作前一天，也可以補記）</label><input type="date" id="date"></div>
+    <div class="foot"><span class="ok" id="ok"><i id="okDot"></i><span id="okTxt">已畫上今天的一點</span></span><button class="btn main" id="saveBtn" type="submit">畫上這一點</button></div>
+  </form>
+</div></section>
+
+<style>
+.day{display:none;max-width:1240px;margin:0 auto 8px;border-left:4px solid var(--moon);padding:14px 18px;background:var(--bg2);border-radius:0 14px 14px 0}
+.day h3{font-size:22px}.day p{margin:8px 0 0;white-space:pre-wrap;font-family:"LXGW WenKai TC",serif;font-size:18px}
+</style>
+<section class="band" style="padding-top:0;padding-bottom:0"><div class="day" id="day" aria-live="polite"><h3 id="dTitle"></h3><div class="small" id="dMeta"></div><p id="dNote"></p><div style="margin-top:10px"><button class="btn" id="dEdit">修改這天</button></div></div></section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:900px){.stats{grid-template-columns:minmax(0,1fr)}}
+.big{display:flex;align-items:center;gap:16px}.big i{flex:none;width:64px;height:64px;border-radius:50%;box-shadow:inset 0 -8px 0 rgba(0,0,0,.2)}
+.big h3{font-size:30px}.rows{display:grid;gap:7px;margin-top:14px}
+.r{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em;gap:8px;align-items:center;font-size:14px}
+.r .t{height:12px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden}.r .t b{display:block;height:100%;border-radius:6px}.r .n{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:120px;margin-top:14px}
+.wk div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:13px;color:var(--mute)}.wk b{width:70%;border-radius:6px 6px 2px 2px;margin-bottom:6px}
+.nums{display:flex;gap:22px;margin-top:16px}.nums b{display:block;font-size:30px;font-family:"LXGW WenKai TC",serif;color:var(--moon);line-height:1}
+.tagl{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}.tagl li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.empty{color:var(--mute);font-size:15px;margin-top:12px}
+</style>
+<section class="band"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,38px);margin-bottom:20px" id="sTitle">這一年的顏色</h2>
+  <div class="stats">
+    <div class="card"><div class="big"><i id="topDot" style="background:var(--line)"></i><div><div class="small">最多的顏色</div><h3 id="topName">還沒有</h3><div class="small" id="topSub"></div></div></div><div class="rows" id="mRows"></div></div>
+    <div class="card"><h3 style="font-size:22px">節奏</h3>
+      <div class="nums"><div><b id="nDays">0</b><span class="small">天有記錄</span></div><div><b id="nStreak">0</b><span class="small">連續天數</span></div><div><b id="nBest">0</b><span class="small">最長連續</span></div></div>
+      <div class="small" style="margin-top:18px">星期幾心情最亮（越高越好）</div><div class="wk" id="wk"></div></div>
+    <div class="card"><h3 style="font-size:22px">甚麼讓你好過一點</h3><ul class="tagl" id="tagUp"></ul><h3 style="font-size:22px;margin-top:20px">甚麼常伴著低潮</h3><ul class="tagl" id="tagDn"></ul></div>
+  </div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.past{display:grid;gap:12px;margin-top:12px}.past div{display:flex;gap:12px;align-items:flex-start}.past i{flex:none;width:18px;height:18px;border-radius:50%;margin-top:4px}
+.past p{margin:2px 0 0;font-family:"LXGW WenKai TC",serif;font-size:17px;white-space:pre-wrap}
+.letter{margin-top:14px;min-height:120px;white-space:pre-wrap;font-family:"LXGW WenKai TC",serif;font-size:18px;line-height:1.8;background:var(--bg);border-radius:14px;padding:16px 18px;border:1px solid var(--line)}
+.lrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.lrow select{width:auto;min-height:44px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="card"><h3 style="font-size:22px">回望</h3><div class="small">同一天，在過去的你</div><div class="past" id="past"></div></div>
+  <div class="card" id="letterCard"><h3 style="font-size:22px">Claude 的月信</h3><div class="small">把一個月的點和日記交給 Claude，讀一封寫給你的回顧。只在你按下時才傳送。</div>
+    <div class="lrow"><select id="mSel" aria-label="選擇月份"></select><button class="btn main" id="lBtn">寫給我</button></div>
+    <div class="letter" id="letter"><span class="small">還沒有信。記錄滿幾天之後再來看看。</span></div></div>
+</div></section>
+
+<style>
+details{max-width:1240px;margin:0 auto}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+details textarea{font-family:ui-monospace,monospace;font-size:13px;min-height:140px}
+</style>
+<section class="band" style="padding-top:0"><details>
+  <summary>備份與匯入</summary>
+  <p class="small">記錄只存在你自己的裝置，不會上傳到任何地方。想留底，可以複製全部資料；換地方時把資料貼回下面再按匯入。</p>
+  <div class="lrow"><button class="btn" id="cpBtn">複製全部資料</button><button class="btn" id="imBtn">匯入貼上的資料</button><span class="small" id="bkMsg"></span></div>
+  <textarea id="bk" aria-label="備份資料" placeholder='{"2026-12-07":{"m":"calm","i":2,"note":"","tags":[]}}' style="margin-top:12px"></textarea>
+</details></section>
+
+<script>
+{
+const MOODS=[
+ {k:'joy',n:'開心',c:'#F6C343',v:2},{k:'calm',n:'平靜',c:'#4FC1B0',v:1},{k:'warm',n:'溫暖',c:'#F28C6B',v:2},{k:'spark',n:'興奮',c:'#EE5D9B',v:2},
+ {k:'tired',n:'疲倦',c:'#A89F94',v:-1},{k:'anx',n:'焦慮',c:'#9C7BE0',v:-1},{k:'sad',n:'低落',c:'#5B7BD6',v:-2},{k:'mad',n:'生氣',c:'#E0483E',v:-2}];
+const MM=Object.fromEntries(MOODS.map(m=>[m.k,m]));
+const TAGS=['工作','學習','家人','朋友','伴侶','運動','戶外','睡得好','美食','獨處','創作','身體不適'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+const now=new Date();const logical=new Date(now);if(now.getHours()<4)logical.setDate(logical.getDate()-1);
+const TODAY=key(logical.getFullYear(),logical.getMonth(),logical.getDate());
+const parseK=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const fmt=k=>{const d=parseK(k);return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}`};
+
+let real={},demo=null,year=logical.getFullYear(),view='ring',sel={m:null,i:2,tags:new Set()},col=null,pts=[],picked=null;
+const data=()=>demo||real;
+
+// ---------- storage ----------
+const LS='mood-rings-v1';
+try{real=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){real={}}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(real))}catch(e){}};
+const clean=o=>o&&MM[o.m]?{m:o.m,i:[1,2,3].includes(+o.i)?+o.i:2,note:String(o.note||'').slice(0,500),tags:Array.isArray(o.tags)?o.tags.map(String).slice(0,12):[],t:+o.t||Date.now()}:null;
+const okKey=k=>/^\d{4}-\d{2}-\d{2}$/.test(k);
+async function put(k,e){real[k]=e;saveLocal();if(col){try{await col.doc(k).set(e)}catch(err){$('saveState').textContent='雲端暫時存不到，已先存在這個瀏覽器。'}}}
+async function connect(){
+  if(!window.claude||!window.claude.use){$('saveState').textContent='記錄存在這部裝置的瀏覽器，記得不時用「備份」留底。';return}
+  const timer=setTimeout(()=>{$('saveState').textContent='暫時連不上私人記錄，先用這個瀏覽器的資料。'},10000);
+  try{
+    const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const uid=user?await user.id():null;
+    if(!db||!uid){clearTimeout(timer);$('saveState').textContent='登入後記錄會跟著你走；現在只存在這個瀏覽器。';return}
+    col=db.collection('data/users/'+uid);let first=true;
+    col.onSnapshot(async snap=>{
+      if(snap.metadata.fromCache)return;
+      clearTimeout(timer);const remote={};
+      for(const d of snap.docs){const e=clean(d.data());if(e&&okKey(d.id))remote[d.id]=e}
+      if(first){first=false;const missing=Object.keys(real).filter(k=>!remote[k]);
+        for(const k of missing){remote[k]=real[k];try{await col.doc(k).set(real[k])}catch(e){}}}
+      real=remote;saveLocal();$('saveState').textContent='已同步到你的私人記錄 · 只有你看得到';render();
+    },()=>{clearTimeout(timer);$('saveState').textContent='私人記錄連線中斷，先存在這個瀏覽器。'});
+  }catch(e){clearTimeout(timer);$('saveState').textContent='記錄只存在這個瀏覽器。'}
+}
+
+// ---------- drawing ----------
+function drawRing(ctx,S,ox,oy,y,dset,label){
+  const cx=ox+S/2,cy=oy+S/2,Ro=S/2-S*.035,R0=Ro*.3,gap=(Ro-R0)/11,dm=gap*.4,wedge=22*Math.PI/180;const out=[];
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let m=0;m<12;m++){const r=R0+m*gap,nd=dim(y,m);
+    ctx.fillStyle='rgba(167,173,194,.75)';ctx.font=`${Math.max(9,gap*.55)}px "Noto Sans TC",sans-serif`;ctx.fillText(m+1,cx,cy-r);
+    for(let d=1;d<=nd;d++){const a=-Math.PI/2+wedge/2+(2*Math.PI-wedge)*(d-1)/(nd-1),x=cx+r*Math.cos(a),yy=cy+r*Math.sin(a),k=key(y,m,d),e=dset[k];
+      if(e){const rad=dm*(.55+.15*e.i),c=MM[e.m].c;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,yy,rad,0,7);ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.28)';ctx.beginPath();ctx.arc(x-rad*.3,yy-rad*.3,rad*.32,0,7);ctx.fill();out.push({x,y:yy,r:rad,k})}
+      else{const fut=k>TODAY;ctx.fillStyle=fut?'rgba(241,236,225,.10)':'rgba(241,236,225,.28)';ctx.beginPath();ctx.arc(x,yy,dm*(fut?.16:.24),0,7);ctx.fill();out.push({x,y:yy,r:dm*.5,k})}
+      if(k===TODAY){ctx.strokeStyle='#f5d58a';ctx.lineWidth=Math.max(1.2,S/400);ctx.beginPath();ctx.arc(x,yy,dm*1.25,0,7);ctx.stroke()}
+    }}
+  const n=Object.keys(dset).filter(k=>k.startsWith(y+'-')).length;
+  ctx.fillStyle='#f1ece1';ctx.font=`700 ${R0*.42}px "LXGW WenKai TC",serif`;ctx.fillText(y,cx,cy-R0*.12);
+  ctx.fillStyle='rgba(167,173,194,.9)';ctx.font=`${Math.max(11,R0*.17)}px "Noto Sans TC",sans-serif`;ctx.fillText(label||`${n} 點`,cx,cy+R0*.3);
+  return out;
+}
+function drawGrid(ctx,W,H,y,dset){
+  const lw=Math.min(28,W*.07),cw=(W-lw)/12,ch=(H-22)/31,cs=Math.min(cw,ch),dm=cs*.42,out=[];
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${Math.max(10,cs*.4)}px "Noto Sans TC",sans-serif`;ctx.fillStyle='rgba(167,173,194,.8)';
+  for(let m=0;m<12;m++)ctx.fillText(m+1+'月',lw+cw*m+cw/2,10);
+  for(let d=1;d<=31;d++){if(d%5===1||d===31)ctx.fillText(d,lw/2,22+ch*(d-1)+ch/2)}
+  for(let m=0;m<12;m++)for(let d=1;d<=dim(y,m);d++){const x=lw+cw*m+cw/2,yy=22+ch*(d-1)+ch/2,k=key(y,m,d),e=dset[k];
+    if(e){const rad=dm*(.55+.15*e.i);ctx.fillStyle=MM[e.m].c;ctx.beginPath();ctx.arc(x,yy,rad,0,7);ctx.fill();out.push({x,y:yy,r:rad,k})}
+    else{ctx.fillStyle=k>TODAY?'rgba(241,236,225,.08)':'rgba(241,236,225,.24)';ctx.beginPath();ctx.arc(x,yy,dm*.22,0,7);ctx.fill();out.push({x,y:yy,r:dm*.6,k})}
+    if(k===TODAY){ctx.strokeStyle='#f5d58a';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(x,yy,dm*1.15,0,7);ctx.stroke()}}
+  return out;
+}
+const cv=$('cv'),fig=$('fig');
+function draw(){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext('2d');ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+  pts=view==='ring'?drawRing(ctx,Math.min(W,H),(W-Math.min(W,H))/2,0,year,data()):drawGrid(ctx,W,H,year,data())}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+cv.addEventListener('click',ev=>{const b=cv.getBoundingClientRect(),x=ev.clientX-b.left,y=ev.clientY-b.top;let best=null,bd=1e9;
+  for(const p of pts){const d=Math.hypot(p.x-x,p.y-y);if(d<bd&&d<p.r+8){bd=d;best=p}}if(best)showDay(best.k)});
+
+// ---------- day detail ----------
+function showDay(k){picked=k;const e=data()[k],box=$('day');box.style.display='block';$('dTitle').textContent=fmt(k);
+  if(e){const m=MM[e.m];box.style.borderLeftColor=m.c;$('dMeta').textContent=`${m.n} · ${['','一點點','普通','很強烈'][e.i]}${e.tags.length?' · '+e.tags.join('、'):''}`;$('dNote').textContent=e.note||'（沒有寫字）'}
+  else{box.style.borderLeftColor='var(--line)';$('dMeta').textContent=k>TODAY?'還未到這一天':'這天沒有記錄';$('dNote').textContent=''}
+  $('dEdit').hidden=!!demo||k>TODAY;$('dEdit').textContent=e?'修改這天':'補記這天';
+  box.scrollIntoView({block:'nearest',behavior:'smooth'})}
+$('dEdit').onclick=()=>{loadForm(picked);$('form').scrollIntoView({behavior:'smooth',block:'start'})};
+
+// ---------- form ----------
+$('moods').innerHTML=MOODS.map(m=>`<button type="button" role="radio" aria-checked="false" data-k="${m.k}"><span style="background:${m.c}"></span>${m.n}</button>`).join('');
+$('tags').innerHTML=TAGS.map(t=>`<button type="button" aria-pressed="false" data-t="${t}">${t}</button>`).join('');
+$('legend').innerHTML=MOODS.map(m=>`<span><i style="background:${m.c}"></i>${m.n}</span>`).join('');
+function paintForm(){document.querySelectorAll('#moods button').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===sel.m));
+  document.querySelectorAll('#ints button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===sel.i));
+  document.querySelectorAll('#tags button').forEach(b=>b.setAttribute('aria-pressed',sel.tags.has(b.dataset.t)));
+  $('saveBtn').disabled=!sel.m;$('cnt').textContent=$('note').value.length+'／500'}
+$('moods').onclick=e=>{const b=e.target.closest('button');if(b){sel.m=b.dataset.k;paintForm()}};
+$('ints').onclick=e=>{const b=e.target.closest('button');if(b){sel.i=+b.dataset.i;paintForm()}};
+$('tags').onclick=e=>{const b=e.target.closest('button');if(b){const t=b.dataset.t;sel.tags.has(t)?sel.tags.delete(t):sel.tags.add(t);paintForm()}};
+$('note').oninput=paintForm;
+function loadForm(k){$('date').value=k;const e=real[k];sel={m:e?e.m:null,i:e?e.i:2,tags:new Set(e?e.tags:[])};$('note').value=e?e.note:'';
+  $('fTitle').textContent=k===TODAY?(e?'今晚的顏色（已記錄）':'今晚的顏色'):`${parseK(k).getMonth()+1}月${parseK(k).getDate()}日的顏色`;$('ok').style.display='none';paintForm()}
+$('date').max=TODAY;$('date').onchange=()=>{const k=$('date').value;if(okKey(k)&&k<=TODAY)loadForm(k)};
+$('form').onsubmit=async ev=>{ev.preventDefault();const k=$('date').value;if(!sel.m||!okKey(k)||k>TODAY)return;
+  if(demo)toggleDemo(false);
+  $('saveBtn').disabled=true;await put(k,{m:sel.m,i:sel.i,note:$('note').value.trim().slice(0,500),tags:[...sel.tags],t:Date.now()});
+  year=+k.slice(0,4);render();const ok=$('ok');$('okDot').style.background=MM[sel.m].c;$('okTxt').textContent=k===TODAY?'已畫上今天的一點，晚安。':'已補上這一點';
+  ok.style.display='none';void ok.offsetWidth;ok.style.display='inline-flex';$('fTitle').textContent=k===TODAY?'今晚的顏色（已記錄）':$('fTitle').textContent;paintForm()};
+
+// ---------- stats ----------
+const val=e=>MM[e.m].v*(.7+.15*e.i);
+function stats(){const ds=data(),ks=Object.keys(ds).filter(k=>k.startsWith(year+'-')).sort(),n=ks.length;
+  $('sTitle').textContent=`${year} 年的顏色`;
+  const cnt=Object.fromEntries(MOODS.map(m=>[m.k,0]));ks.forEach(k=>cnt[ds[k].m]++);
+  const order=[...MOODS].sort((a,b)=>cnt[b.k]-cnt[a.k]),top=order[0],mx=Math.max(1,cnt[top.k]);
+  if(n){$('topDot').style.background=top.c;$('topName').textContent=top.n;$('topSub').textContent=`${cnt[top.k]} 天，佔 ${Math.round(cnt[top.k]/n*100)}%`}
+  else{$('topDot').style.background='var(--line)';$('topName').textContent='還沒有';$('topSub').textContent='畫下第一點就會開始'}
+  $('mRows').innerHTML=order.map(m=>`<div class="r"><span>${m.n}</span><span class="t"><b style="width:${cnt[m.k]/mx*100}%;background:${m.c}"></b></span><span class="n">${cnt[m.k]}</span></div>`).join('');
+  $('nDays').textContent=n;
+  let best=0,run=0,prev=null;for(const k of ks){const d=parseK(k);run=prev&&(d-prev)/864e5<1.5?run+1:1;best=Math.max(best,run);prev=d}
+  let s=0,c=parseK(TODAY);if(!ds[TODAY])c.setDate(c.getDate()-1);while(ds[key(c.getFullYear(),c.getMonth(),c.getDate())]){s++;c.setDate(c.getDate()-1)}
+  $('nStreak').textContent=s;$('nBest').textContent=best;
+  const wk=Array.from({length:7},()=>[0,0]);ks.forEach(k=>{const w=(parseK(k).getDay()+6)%7;wk[w][0]+=val(ds[k]);wk[w][1]++});
+  $('wk').innerHTML=wk.map((w,i)=>{const a=w[1]?w[0]/w[1]:0,h=w[1]?Math.round((a+2.6)/5.2*100):4,col=a>.6?'#F6C343':a>0?'#4FC1B0':a>-.6?'#A89F94':'#5B7BD6';
+    return `<div title="${w[1]} 天"><b style="height:${h}%;background:${w[1]?col:'var(--line)'}"></b>${'一二三四五六日'[i]}</div>`}).join('');
+  const tg={};ks.forEach(k=>ds[k].tags.forEach(t=>{(tg[t]=tg[t]||[0,0]);tg[t][0]+=val(ds[k]);tg[t][1]++}));
+  const tl=Object.entries(tg).filter(([,v])=>v[1]>=3).map(([t,v])=>({t,a:v[0]/v[1],n:v[1]}));
+  const li=a=>a.map(x=>`<li><span></span><span class="small">${x.n} 天</span></li>`).join('');
+  const up=tl.filter(x=>x.a>.4).sort((a,b)=>b.a-a.a).slice(0,3),dn=tl.filter(x=>x.a<0).sort((a,b)=>a.a-b.a).slice(0,3);
+  for(const[id,arr]of[['tagUp',up],['tagDn',dn]]){const el=$(id);el.innerHTML=arr.length?li(arr):`<li class="empty" style="border:0">${n<10?'記錄多幾天、加上標籤，這裡就會浮現規律。':'暫時看不出明顯的關連。'}</li>`;
+    arr.forEach((x,i)=>el.children[i].firstChild.textContent=x.t)}
+}
+function past(){const ds=data(),base=parseK(TODAY),out=[];
+  const opts=[['一星期前',7],['一個月前',null,1],['一年前',null,12]];
+  for(const[l,d,mo]of opts){const t=new Date(base);if(d)t.setDate(t.getDate()-d);else t.setMonth(t.getMonth()-mo);const k=key(t.getFullYear(),t.getMonth(),t.getDate());out.push([l,k,ds[k]])}
+  const el=$('past');el.innerHTML='';
+  for(const[l,k,e]of out){const div=document.createElement('div'),i=document.createElement('i'),w=document.createElement('div'),h=document.createElement('div'),p=document.createElement('p');
+    i.style.background=e?MM[e.m].c:'var(--line)';h.className='small';h.textContent=`${l} · ${fmt(k)}${e?' · '+MM[e.m].n:''}`;p.textContent=e?(e.note||'（那天沒有寫字）'):'那天沒有留下顏色。';
+    w.append(h,p);div.append(i,w);el.append(div)}}
+function months(){const ds=data(),set=new Set(Object.keys(ds).map(k=>k.slice(0,7)));const arr=[...set].sort().reverse();const s=$('mSel'),cur=s.value;
+  s.innerHTML=arr.length?arr.map(m=>`<option value="${m}">${m.slice(0,4)}年${+m.slice(5)}月</option>`).join(''):'<option value="">還沒有記錄</option>';
+  if(arr.includes(cur))s.value=cur;$('lBtn').disabled=!arr.length}
+
+function render(){$('yLab').textContent=year;$('yNext').disabled=year>=logical.getFullYear();draw();stats();past();months();
+  $('demoNote').style.display=demo?'block':'none';$('demoBtn').textContent=demo?'回到我的記錄':'看示範'}
+
+// ---------- controls ----------
+$('yPrev').onclick=()=>{year--;render()};$('yNext').onclick=()=>{year++;render()};
+function setView(v){view=v;$('vRing').setAttribute('aria-pressed',v==='ring');$('vGrid').setAttribute('aria-pressed',v==='grid');fig.classList.toggle('grid',v==='grid');draw()}
+$('vRing').onclick=()=>setView('ring');$('vGrid').onclick=()=>setView('grid');
+function makeDemo(){let s=20261207;const rnd=()=>(s=(s*1103515245+12345)%2147483648)/2147483648;const o={},notes=['和朋友吃了很久沒吃的雲吞麵。','開會開到頭痛。','下雨，在家看書，很安靜。','跑了五公里，腳很累但心情好。','有點擔心下星期的報告。','家人生日，一起切蛋糕。','甚麼都沒做成，有點悶。','黃昏的海很美。',''];
+  for(let m=0;m<12;m++)for(let d=1;d<=dim(year,m);d++){const k=key(year,m,d);if(k>TODAY||rnd()<.12)continue;
+    const w=[3+Math.sin(m/2)*1.5,4,2.4,1.4,2.2+(m%4===1?2:0),1.6,1.3+(m===1||m===10?1.6:0),.7],t=w.reduce((a,b)=>a+b);let r=rnd()*t,i=0;while((r-=w[i])>0)i++;
+    o[k]={m:MOODS[i].k,i:1+Math.floor(rnd()*3),note:notes[Math.floor(rnd()*notes.length)],tags:TAGS.filter(()=>rnd()<.14),t:0}}
+  return o}
+function toggleDemo(on){demo=on?makeDemo():null;$('day').style.display='none';render()}
+$('demoBtn').onclick=()=>toggleDemo(!demo);
+
+// export image
+let dl=null;
+async function exportPng(){const S=1600,c=document.createElement('canvas');c.width=S;c.height=S+260;const x=c.getContext('2d');
+  x.fillStyle='#121829';x.fillRect(0,0,c.width,c.height);x.fillStyle='#f1ece1';x.textAlign='left';x.font='700 64px "LXGW WenKai TC",serif';x.fillText(`${year} 心色年輪`,90,110);
+  drawRing(x,S-120,60,150,year,data());const ds=data();x.font='30px "Noto Sans TC",sans-serif';
+  MOODS.forEach((m,i)=>{const cx=110+(i%4)*370,cy=S+120+Math.floor(i/4)*70,n=Object.keys(ds).filter(k=>k.startsWith(year+'-')&&ds[k].m===m.k).length;
+    x.fillStyle=m.c;x.beginPath();x.arc(cx,cy,16,0,7);x.fill();x.fillStyle='#f1ece1';x.textBaseline='middle';x.fillText(`${m.n}  ${n}`,cx+32,cy)});
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  if(dl){try{await dl.save({filename:`心色年輪-${year}.png`,data:blob})}catch(e){$('saveState').textContent='圖片沒有存到，可以再試一次。'}return}
+  const f=new File([blob],`心色年輪-${year}.png`,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+$('pngBtn').onclick=exportPng;
+
+// Claude letter
+let busy=null;
+$('lBtn').onclick=async()=>{const m=$('mSel').value;if(!m)return;const ds=data(),ks=Object.keys(ds).filter(k=>k.startsWith(m)).sort();
+  const box=$('letter');if(busy)busy.abort();busy=new AbortController();box.textContent='Claude 正在讀你這個月的點點⋯';
+  const sample=window.claude&&await claude.use('sample');if(!sample){box.textContent='這個檢視暫時用不到 Claude，請在 claude.ai 開啟此頁。';return}
+  const lines=ks.map(k=>{const e=ds[k];return `${k}｜${MM[e.m].n}｜強度${e.i}｜${e.tags.join('、')||'無標籤'}｜${(e.note||'').replace(/\s+/g,' ')}`}).join('\n');
+  const prompt=`你是一位溫柔而誠實的日記夥伴。以下是使用者在 ${m.slice(0,4)}年${+m.slice(5)}月 每晚記錄的心情（日期｜心情顏色｜強度1至3｜標籤｜短日記）。請用正體中文書面語、全形標點，寫一封 150 至 220 字的月信給他：說出這個月顏色的分佈與轉折，指出你看到的模式（例如哪些事常伴隨好心情、哪幾天特別難過），最後給一個下個月可以試的小建議。語氣像朋友，不說教，不作任何醫療診斷；如果低落或焦慮的日子佔很多，溫和地建議他和信任的人或專業人士傾談。只輸出信的內文，不要標題。\n\n${lines}`;
+  try{const r=await sample(prompt,{signal:busy.signal,onText:({text})=>{box.textContent=text}});box.textContent=r.text}
+  catch(e){box.textContent=e&&e.code==='not_granted'?'需要你允許 Claude 讀取才能寫信。':e&&e.code==='rate_limited'?'Claude 有點忙，稍後再按一次。':'這次寫不成，稍後再試。'}};
+
+// backup
+$('cpBtn').onclick=async()=>{const t=JSON.stringify(real);$('bk').value=t;try{await navigator.clipboard.writeText(t);$('bkMsg').textContent='已複製。'}catch(e){$('bk').select();$('bkMsg').textContent='已放在下面，請手動複製。'}};
+$('imBtn').onclick=async()=>{let o;try{o=JSON.parse($('bk').value)}catch(e){$('bkMsg').textContent='看不懂這段資料。';return}
+  let n=0;for(const[k,v]of Object.entries(o||{})){const e=clean(v);if(e&&okKey(k)){await put(k,e);n++}}$('bkMsg').textContent=`匯入了 ${n} 天。`;render()};
+
+// greeting
+const h=now.getHours();$('greet').textContent=h>=21||h<4?'夜深了。睡前花一分鐘，留一點顏色給今天。':h<12?'早晨。如果昨晚忘了記，可以在下面補上。':'今天還未完。睡前回來，留一點顏色給今天。';
+
+loadForm(TODAY);render();
+if(window.claude&&window.claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+$('pngBtn').hidden=false;
+if(!window.claude||!window.claude.use){$('letterCard').remove();document.querySelector('.two').style.gridTemplateColumns='minmax(0,1fr)'}
+document.fonts&&document.fonts.ready.then(draw);
+connect();
+}
+</script>
+</body>
+</html>
